@@ -219,7 +219,8 @@ const postForm=(p,quote)=>{if(!chars.length)return toast('Hãy tạo nhân vật
  parts.forEach((text,k)=>save('posts',p?.id,{...(k?{by:v.by,close:v.close,lock:v.lock,images:[]}:{...v,images}),text,at:now-k,quote:p?.quote||quote||'',...(n>1?{part:k+1+'/'+n}:{})}))}})};
 const replyForm=(post,parent,x)=>{if(!chars.length)return;editor({title:x?'Sửa trả lời':'Trả lời',max:1,images:x?.images,fields:[['by','Người trả lời',x?.by||pov,'pick'],['text','Viết câu trả lời',x?.text,'area'],['likes','Số tim hiển thị',x?.likes]],done:async(v,l)=>{
  if(!v.text&&!l.length){toast('Đang trống');return false}const images=await Promise.all(l.map(store));x?.images.filter(y=>!images.includes(y)).forEach(drop);save('replies',x?.id,{...v,images,post,parent:parent||'',at:x?.at||Date.now()})}})};
-const adminHTML=()=>`<b>Threads · Quản lý</b><label>Fic<select id="fic">${fics.map(f=>`<option value="${f.id}" ${f.id===fid?'selected':''}>${esc(f.name)}</option>`)}</select></label><div class="row"><button class="btn" data-a="newfic">Tạo fic</button><button class="btn" data-a="renfic">Đổi tên</button></div>
+const adminHTML=()=>`<b>Threads · Quản lý</b><label>Fic<select id="fic">${fics.filter(f=>!f.deletedAt).map(f=>`<option value="${f.id}" ${f.id===fid?'selected':''}>${esc(f.name)}</option>`)}</select></label><div class="row"><button class="btn" data-a="newfic">Tạo fic</button><button class="btn" data-a="renfic">Đổi tên</button></div> <button class="btn" data-a="delfic" style="color:#ff0034">Xóa fic</button>
+ ${fics.filter(f=>f.deletedAt).map(f=>`<div class="row">🗑 <span style="flex:1">${esc(f.name)}</span><button data-a="restorefic" data-id="${f.id}">Khôi phục</button><button data-a="purgefic" data-id="${f.id}" style="color:#ff0034">Xóa vĩnh viễn</button></div>`).join('')}
  <div class="row"><b>Chuyển tài khoản</b><button class="btn r" data-a="newchar">Thêm nhân vật</button></div>
  ${chars.map(c=>`<div class="row" style="flex-wrap:nowrap">${img(c.avatar,'av')}<button data-a="pov" data-id="${c.id}" style="flex:1;text-align:left"><b>${esc(c.username)}</b> ${c.id===pov?'✓':''}<div class="sub">${esc(c.name)}</div></button><button data-a="editchar" data-id="${c.id}">Sửa</button><button data-a="delchar" data-id="${c.id}">Xóa</button></div>`).join('')}
  <label>Giao diện<select id="theme">${[['system','Theo máy'],['light','Sáng'],['dark','Tối']].map(([v,l])=>`<option value="${v}" ${v===theme?'selected':''}>${l}</option>`)}</select></label><label>Cỡ chữ ${fs}%<input type="range" id="fs" min="80" max="140" step="5" value="${fs}"></label>
@@ -366,7 +367,26 @@ function act(e){const b=e.target.closest('[data-a]');if(!b)return;const{a,id,par
  msg:()=>{const m=msgs.find(x=>x.id===id),set=d=>save('msgs',id,d);menu([...['❤️','😂','😮','😢','👍'].map(e=>[e,()=>set({react:{[pov]:e}})]),['Trả lời',()=>{rep=id;render()}],...(m.by===pov&&!m.unsent?[['Thu hồi',()=>set({unsent:true})]]:[]),['Sửa nội dung, giờ, người gửi',()=>editor({title:'Tin nhắn',fields:[['by','Người gửi',m.by,'pick'],['text','Nội dung',m.text,'area'],['time','Giờ (năm-tháng-ngày giờ:phút)',new Date(m.at-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16).replace('T',' ')]],done:v=>set({by:v.by,text:v.text,at:Date.parse(v.time.replace(' ','T'))||m.at,edited:v.text!==m.text||!!m.edited})})],['Xóa',()=>del('msgs',id)]])},
  pmenu:()=>menu([[edge('close',id)?'Bỏ bạn thân':'Thêm bạn thân',()=>toggle('close',id)],[edge('mute',id)?'Bỏ tắt tiếng':'Tắt tiếng',()=>toggle('mute',id)],[edge('block',id)?'Bỏ chặn':'Chặn',()=>toggle('block',id)]]),approve:()=>save('edges',id,{ok:true}),
  words:()=>editor({title:'Từ bị ẩn (cách nhau bằng dấu phẩy)',fields:[['text','Từ khóa',edges.find(e=>e.id==='words')?.text]],done:v=>save('edges','words',{type:'words',text:v.text})}),backup,restore,demo,undemo,save:()=>toggle('save',id),close_:()=>toggle('close',id),openpost:()=>location.hash='#/post/'+id,
- reply:()=>{if(p?.lock)return toast('Bình luận đã bị khóa');rto=parent||'';const h=here();if(h.p?.id!==id||(h.r&&!parent))location.hash='#/post/'+id;render();$('#cmt')?.focus()},pov:()=>{pov=id;ls('pov_'+fid,id);render();if(dlg.open)admin()},newchar:()=>charForm(),editchar:()=>charForm(ch(id)),newfic:()=>ficForm(),renfic:()=>ficForm(fics.find(f=>f.id===fid)),close:()=>dlg.close(),out:()=>{if(dlg.open)dlg.close();U.signOut(auth)},
+ reply:()=>{if(p?.lock)return toast('Bình luận đã bị khóa');rto=parent||'';const h=here();if(h.p?.id!==id||(h.r&&!parent))location.hash='#/post/'+id;render();$('#cmt')?.focus()},pov:()=>{pov=id;ls('pov_'+fid,id);render();if(dlg.open)admin()},newchar:()=>charForm(),editchar:()=>charForm(ch(id)),newfic:()=>ficForm(),renfic:()=>ficForm(fics.find(f=>f.id===fid)),
+ delfic:()=>{
+  if(fics.filter(f=>!f.deletedAt).length<2)return toast('Phải giữ lại ít nhất 1 fic');
+  if(confirm('Chuyển fic đang mở vào thùng rác?'))
+    F.setDoc(F.doc(db,'users',uid,'threadsProjects',fid),{deletedAt:Date.now()},{merge:true}).catch(fail);
+},
+restorefic:()=>F.setDoc(F.doc(db,'users',uid,'threadsProjects',id),{deletedAt:null},{merge:true}).catch(fail),
+purgefic:async()=>{
+  const f=fics.find(x=>x.id===id);
+  if(prompt(`Gõ đúng tên "${f.name}" để xóa vĩnh viễn`)!==f.name)return;
+  try{
+    for(const n of ['characters','posts','edges','replies','convs','msgs','media']){
+      const s=await F.getDocsFromServer(F.collection(db,'users',uid,'threadsProjects',id,n));
+      for(const d of s.docs)await F.deleteDoc(d.ref);
+    }
+    await F.deleteDoc(F.doc(db,'users',uid,'threadsProjects',id));
+    toast('Đã xóa vĩnh viễn');
+  }catch(e){fail(e)}
+},
+ close:()=>dlg.close(),out:()=>{if(dlg.open)dlg.close();U.signOut(auth)},
  delchar:()=>{if(confirm('Xóa nhân vật này? Bài của nhân vật sẽ bị ẩn.')){drop(ch(id).avatar);del('characters',id);if(dlg.open)dlg.close()}},
  more:()=>{open(`<button class="btn" data-e>Sửa</button><button class="btn" data-d style="color:#ff0034">Xóa</button><button class="btn" data-s>Tải bài viết</button><button class="btn" data-x>Hủy</button>`);dlg.onclick=ev=>{const d=ev.target.dataset;if('s'in d){dlg.close();savePost(p||posts.find(x=>x.id===y.post),y);return}if('e'in d)p?postForm(p):replyForm(y.post,y.parent,y);if('x'in d)dlg.close();if('d'in d&&confirm('Xóa mục này và các trả lời bên dưới?')){tree_(id);wipe(p?'posts':'replies',p||y);dlg.close()}}}})[a]?.()}
 side.onclick=act;side.onchange=change;
@@ -397,5 +417,5 @@ function login(){nav.hidden=true;side.innerHTML='';el.innerHTML=`<form class="co
 U.onAuthStateChanged(auth,u=>{unsub.forEach(f=>f());unsub=[];unf?.();dlg.close();cache.clear();uid=u?.uid;fid=null;if(!u)return login();el.textContent='Đang tải…';
  F.onSnapshot(F.doc(db,'users',uid,'threadsSettings','app'),s=>{const d=s.data();if(d){theme=d.theme||theme;fs=d.fs||fs;look()}},fail);
  const fc=F.collection(db,'users',uid,'threadsProjects');unf=F.onSnapshot(fc,{includeMetadataChanges:true},s=>{fics=s.docs.map(d=>({id:d.id,...d.data()}));
-  if(!fics.length){if(!s.metadata.fromCache)F.setDoc(F.doc(fc,'main'),{name:'Fic đầu tiên'}).catch(fail);return}if(!fid)openFic(fics.some(f=>f.id===ls('fid'))?ls('fid'):fics[0].id)},fail)});
+  if(!fics.length){if(!s.metadata.fromCache)F.setDoc(F.doc(fc,'main'),{name:'Fic đầu tiên'}).catch(fail);return}const live=fics.filter(f=>!f.deletedAt); if(live.length&&!live.some(f=>f.id===fid))openFic(live.some(f=>f.id===ls('fid'))?ls('fid'):live[0].id); if(dlg.open&&dlg.querySelector('#fic'))admin();else if(fid)render();},fail)});
 </script></body></html>
